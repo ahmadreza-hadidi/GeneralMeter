@@ -5,6 +5,7 @@
 
 #include "esp_psram.h"
 #include "esp_pm.h"
+#include <time.h>
 
 #include "psram.h"
 
@@ -34,6 +35,9 @@
 #include "server_main.h"
 #include "server_camera.h"
 #include "basic_auth.h"
+
+#include "transceiver.h"
+#include "ESP32Time.h"
 
 #ifdef ENABLE_MQTT
     #include "server_mqtt.h"
@@ -95,6 +99,205 @@ bool setCpuFrequency(void);
 static const char *TAG = "MAIN";
 
 #define MOUNT_POINT "/sdcard"
+
+#pragma region AHMAD
+#pragma region DateTime
+// Variables for date and time management
+uint64_t DateTime_Unixtimestamp;       // Current Unix timestamp
+struct tm DateTime_Now;                // Current Gregorian date and time
+struct tm DateTime_JalaliNow;          // Current Jalali (Persian) date and time
+uint32_t DateTime_LastUpdate = 0;      // Last timestamp update time
+ESP32Time rtc;                         // RTC instance for ESP32
+
+#define DateTime_IsValid()		(DateTime_Unixtimestamp > 1664845200)
+
+// Date conversion --------------------------------------------------
+/**  Gregorian & Jalali (Hijri_Shamsi,Solar) Date Converter Functions
+Author: JDF.SCR.IR =>> Download Full Version :  http://jdf.scr.ir/jdf
+License: GNU/LGPL _ Open Source & Free :: Version: 2.80 : [2020=1399]
+---------------------------------------------------------------------
+355746=361590-5844 & 361590=(30*33*365)+(30*8) & 5844=(16*365)+(16/4)
+355666=355746-79-1 & 355668=355746-79+1 &  1595=605+990 &  605=621-16
+990=30*33 & 12053=(365*33)+(32/4) & 36524=(365*100)+(100/4)-(100/100)
+1461=(365*4)+(4/4) & 146097=(365*400)+(400/4)-(400/100)+(400/400)  */
+
+/**
+ * @brief Convert Gregorian date to Jalali (Persian) date.
+ * @param gregorianDate Pointer to the Gregorian date structure.
+ * @param jalaliDate Pointer to the Jalali date structure to store the result.
+ */
+void Realtime_GregorianToJalali(struct tm *gregorianDate, struct tm *jalaliDate)
+{
+	memcpy(jalaliDate, gregorianDate, sizeof(struct tm));
+
+	long days;
+	{
+		long gy2 = (gregorianDate->tm_mon > 2) ? (gregorianDate->tm_year + 1) : gregorianDate->tm_year;
+		static long g_d_m[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
+
+		days = 355666 + (365 * gregorianDate->tm_year) + ((int) ((gy2 + 3) / 4))
+				- ((int) ((gy2 + 99) / 100)) + ((int) ((gy2 + 399) / 400)) + gregorianDate->tm_mday
+				+ g_d_m[gregorianDate->tm_mon - 1];
+	}
+	long jy = -1595 + (33 * ((int)(days / 12053)));
+	days %= 12053;
+	jy += 4 * ((int)(days / 1461));
+	days %= 1461;
+	if (days > 365)
+	{
+		jy += (int)((days - 1) / 365);
+		days = (days - 1) % 365;
+	}
+
+	jalaliDate->tm_year = jy;
+	if (days < 186)
+	{
+		jalaliDate->tm_mon /*jm*/ = 1 + (int)(days / 31);
+		jalaliDate->tm_mday /*jd*/ = 1 + (days % 31);
+	}
+	else
+	{
+		jalaliDate->tm_mon /*jm*/ = 7 + (int)((days - 186) / 30);
+		jalaliDate->tm_mday /*jd*/ = 1 + ((days - 186) % 30);
+	}
+}
+
+/**
+ * @brief Convert Jalali (Persian) date to Gregorian date.
+ * @param jalaliDate Pointer to the Jalali date structure.
+ * @param gregorianDate Pointer to the Gregorian date structure to store the result.
+ */
+void Realtime_JalaliToGregorian(struct tm *jalaliDate, struct tm *gregorianDate)
+{
+	long jy = jalaliDate->tm_year;
+	long jm = jalaliDate->tm_mon;
+	long jd = jalaliDate->tm_mday;
+
+	jy += 1595;
+	long days = -355668 + (365 * jy) + (((int) (jy / 33)) * 8)
+			+ ((int) (((jy % 33) + 3) / 4)) + jd
+			+ ((jm < 7) ? (jm - 1) * 31 : ((jm - 7) * 30) + 186);
+	long gy = 400 * ((int) (days / 146097));
+	days %= 146097;
+	if (days > 36524)
+	{
+		gy += 100 * ((int)(--days / 36524));
+		days %= 36524;
+		if (days >= 365)
+			days++;
+	}
+	gy += 4 * ((int)(days / 1461));
+	days %= 1461;
+	if (days > 365)
+	{
+		gy += (int)((days - 1) / 365);
+		days = (days - 1) % 365;
+	}
+	long gd = days + 1;
+	long gm;
+	{
+		long sal_a[13] = { 0, 31,
+				((gy % 4 == 0 && gy % 100 != 0) || (gy % 400 == 0)) ? 29 : 28,
+				31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+		for (gm = 0; gm < 13 && gd > sal_a[gm]; gm++)
+			gd -= sal_a[gm];
+	}
+
+	gregorianDate->tm_year = gy;
+	gregorianDate->tm_mon = gm;
+	gregorianDate->tm_mday = gd;
+}
+
+/**
+ * @brief Update the system's Unix timestamp and synchronize the RTC.
+ * 
+ * This function updates the global Unix timestamp, recalculates the Gregorian
+ * and Jalali (Persian) date structures, and optionally synchronizes the ESP32's
+ * RTC with the new timestamp.
+ * 
+ * @param unix The new Unix timestamp to set.
+ * @param updateRTC If true, the RTC will be synchronized with the new timestamp.
+ */
+void DateTime_UpdateUnix(uint64_t unix, bool updateRTC)
+{
+	// Update Unixtimestamp
+	DateTime_Unixtimestamp = unix;
+	DateTime_LastUpdate = millis();
+	time_t nowUnix = (time_t) DateTime_Unixtimestamp;
+
+	// Update Datetime
+	gmtime_r(&nowUnix, &DateTime_Now);
+	DateTime_Now.tm_year += 1900;
+	DateTime_Now.tm_mon++;
+
+	// Update Jalali
+	nowUnix += (3*3600) + (30 * 60); // +3:30 Tehran Timezone
+	struct tm nowPreJalali;
+	gmtime_r(&nowUnix, &nowPreJalali);
+	nowPreJalali.tm_year += 1900;
+	nowPreJalali.tm_mon++;
+	Realtime_GregorianToJalali(&nowPreJalali, &DateTime_JalaliNow);
+
+	if (updateRTC) {
+		int64_t diffUnix = rtc.getEpoch() - unix;
+		if (diffUnix < 0) diffUnix = -diffUnix;
+		if (diffUnix >= 3) {
+			rtc.setTime(unix, 0);
+		}
+	}
+}
+
+/**
+ * @brief Periodically check and update the system's date and time.
+ * 
+ * This function ensures that the system's Unix timestamp and date structures
+ * are updated at least once per second. It uses the RTC as the source of truth.
+ */
+void DateTime_Check(void)
+{
+	// If more than 1 second has elapsed since the last update, refresh the timestamp
+	if (TimeElapsed(DateTime_LastUpdate, 1000)) {
+		DateTime_UpdateUnix(rtc.getEpoch(), false);
+	}
+}
+#pragma endregion
+
+static int custom_log_output(const char *format, va_list args)
+{
+    char buffer[512];
+    int ret = vsnprintf(buffer, sizeof(buffer), format, args);
+    
+    // Remove trailing newline if present
+    size_t len = strlen(buffer);
+    if (len > 0 && buffer[len-1] == '\n') {
+        buffer[len-1] = '\0';
+    }
+
+    // User transceiver send log message function
+    rs485Transceiver.SendLogMessage(0, "ESP", buffer);
+    return ret;
+}
+
+static void transceiver_check(void) {
+    while (rs485Transceiver.Process()) {
+        switch (rs485Transceiver.ReceivedHeader.Command)
+        {
+        case Command_Modem_Unixtimestamp_Broadcast: {
+            Modem_Time_t *modemTime = (Modem_Time_t*) rs485Transceiver.ReceivedData;
+
+            // set ESP32 time with unixtimestamp
+            DateTime_UpdateUnix(modemTime->Unixtimestamp, true);
+            break;
+        }
+
+        case Command_Meters_RestartAll_Request: {
+            esp_restart();
+            break;
+        }
+        }
+    }
+}
+#pragma endregion AHMAD
 
 bool Init_NVS_SDCard()
 {
@@ -228,6 +431,11 @@ extern "C" void app_main(void)
     #ifdef HEAP_TRACING_MAIN_START
         ESP_ERROR_CHECK( heap_trace_start(HEAP_TRACE_LEAKS) );
     #endif
+
+    rs485Transceiver.Init();
+    
+    // register custom log output function
+    esp_log_set_vprintf(custom_log_output);
 
     // ********************************************
     // Highlight start of app_main 
@@ -383,11 +591,11 @@ extern "C" void app_main(void)
 
     // Migrate parameter in config.ini to new naming (firmware 15.0 and newer)
     // ********************************************
-    migrateConfiguration();
+    // migrateConfiguration();
 
     // Init time (as early as possible, but SD card needs to be initialized)
     // ********************************************
-    setupTime();    // NTP time service: Status of time synchronization will be checked after every round (server_tflite.cpp)
+    // setupTime();    // NTP time service: Status of time synchronization will be checked after every round (server_tflite.cpp)
 
     // Set CPU Frequency
     // ********************************************
@@ -450,6 +658,7 @@ extern "C" void app_main(void)
 
     // Read WLAN parameter and start WIFI
     // ********************************************
+#if 1
     int iWLANStatus = LoadWlanFromFile(WLAN_CONFIG_FILE);
     if (iWLANStatus == 0) {
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "WLAN config loaded, init WIFI...");
@@ -469,6 +678,7 @@ extern "C" void app_main(void)
         StatusLED(WLAN_INIT, 2, true);
         return; // No way to continue with empty SSID or password!
     }
+#endif
 
     xDelay = 2000 / portTICK_PERIOD_MS;
     ESP_LOGD(TAG, "main: sleep for: %ldms", (long) xDelay * CONFIG_FREERTOS_HZ/portTICK_PERIOD_MS);
@@ -556,6 +766,11 @@ extern "C" void app_main(void)
     }
     else { // Any other error is critical and makes running the flow impossible. Init is going to abort.
         LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Initialization failed. Flow task start aborted. Loading reduced web interface...");
+    }
+
+    while (true) {
+        transceiver_check();
+        vTaskDelay(100 / portTICK_PERIOD_MS);
     }
 }
 

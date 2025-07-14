@@ -10,6 +10,8 @@
 #include <cJSON.h>
 #include <ClassFlowDefineTypes.h>
 
+#include "transceiver.h"
+
 
 static const char *TAG = "WEBHOOK";
 
@@ -29,6 +31,31 @@ void WebhookInit(std::string _uri, std::string _apiKey)
 bool WebhookPublish(std::vector<NumberPost*>* numbers)
 {
     bool numbersWithError = false;
+#if 1
+    for (int i = 0; i < (*numbers).size(); ++i)
+    {
+        Device_MeterData_t meterData;
+        memset(&meterData, 0, sizeof(Device_MeterData_t));
+
+        meterData.ID.UUID = 1200;
+        meterData.ID.Type = 1;
+        meterData.ID.FirmwareVersion.Major = 1;
+        meterData.ID.FirmwareVersion.Minor = 0;
+        meterData.ID.FirmwareVersion.Revision = 0;
+        strcpy(meterData.ID.Name, "M1");
+
+        meterData.Data.WorkTime = millis();
+        meterData.Data.State = (*numbers)[i]->ErrorMessage ? DeviceState_DetectionFailed : DeviceState_Normal;
+        meterData.Data.Value = (*numbers)[i]->Value;
+        meterData.Data.PreValue = (*numbers)[i]->PreValue;
+
+        rs485Transceiver.Send(Command_Modem_MeterData_Request, &meterData, sizeof(Device_MeterData_t));
+
+        if ((*numbers)[i]->ErrorMessage) {
+            numbersWithError = true;
+        }
+    }
+#else
     cJSON *jsonArray = cJSON_CreateArray();
 
     for (int i = 0; i < (*numbers).size(); ++i)
@@ -94,6 +121,7 @@ bool WebhookPublish(std::vector<NumberPost*>* numbers)
     esp_http_client_cleanup(http_client);
     cJSON_Delete(jsonArray);
     free(jsonString);
+#endif
     return numbersWithError;    
 }
 

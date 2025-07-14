@@ -335,4 +335,6 @@
     #define EXAMPLE_MAX_STA_CONN       1
 #endif // ENABLE_SOFTAP
 
+#include "common.h"
+
 #endif // ifndef defines_h

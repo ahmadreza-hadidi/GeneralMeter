@@ -1,0 +1,34 @@
+I want a web a web application with this features:
+
+ a good looking responsive dashboard that user can view and work in PC and Mobile various sizes
+
+this website will show user data of water meter devices that send data to the server periodically
+
+There is an admin dashboard that admin can manage these things:
+- a webpage for manage devices (Add, Remove, Edit)
+- a webpage for manage users (Add, Remove, Edit). There are 2 level of users, Admins that can do manage everything, Viewer that can only see devices data. The categories that a Viewer user can see in home page will be managed by admin
+
+Device:
+In this site there is an object named device. device is a water meter device that will send water usage of people periodically to the server
+the features of device is:
+- Device has this parameters that admin user can edit for it in the dashboard:
+-- Code, Name, Map location (Latitude, Longitude), Address, Region (Category that will define by admins and can be select for device, its multiselectable)
+-- Each device has a location in real map
+-- devices will save in database table named "Devices" or "Device"
+-- Code is a unique code for the device that the admin can enter for it
+-- there is an REST Api URL that devices will send their data to this API and the record will add to the database (a table named "DeviceData")
+-- The data that devicesend is in JSON format consist of:
+--- Code; Device code
+--- Timestamp: unixtimestamp of data
+--- Value: current water usage value
+--- Previous: Previous value metered by device
+--- Signal Quality: an int number for device signal quality of GSM/GPRS
+--- State: an Enum of state that show device working state or faults
+
+i will add other details later
+
+in home page there is a map (Leaflet) that will show user the devices on the map and there is bubble for each device that show some data like last value sent by device
+if user click on the device on the map an modal page will show and user will seee last data and features of device in the modal window and there is a start and end datapicker to show value of device in the specified datetime in a table or draw data in chart
+there is a menu in the right section of the map that show categories(Regions) that user can see also a list for showing devices. if user click on the device the map will go to device location
+
+please start this work and i will add other details later
