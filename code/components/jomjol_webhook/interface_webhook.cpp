@@ -45,15 +45,16 @@ bool WebhookPublish(std::vector<NumberPost*>* numbers)
         strcpy(meterData.ID.Name, "M1");
 
         meterData.Data.WorkTime = millis();
-        meterData.Data.State = (*numbers)[i]->ErrorMessage ? DeviceState_DetectionFailed : DeviceState_Normal;
+        meterData.Data.DeviceState = DeviceState_Normal;
+        meterData.Data.ValueError = (*numbers)[i]->ErrorCode;
         meterData.Data.Value = (*numbers)[i]->Value;
         meterData.Data.PreValue = (*numbers)[i]->PreValue;
 
         rs485Transceiver.Send(Command_Modem_MeterData_Request, &meterData, sizeof(Device_MeterData_t));
 
-        if ((*numbers)[i]->ErrorMessage) {
-            numbersWithError = true;
-        }
+        // if ((*numbers)[i]->ErrorMessage) {
+        //     numbersWithError = true;
+        // }
     }
 #else
     cJSON *jsonArray = cJSON_CreateArray();

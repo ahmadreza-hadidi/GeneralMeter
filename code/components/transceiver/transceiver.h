@@ -38,24 +38,29 @@ typedef struct _DeviceVersion {
 typedef enum _Device_State {
 	DeviceState_Unknown = 0,
 	DeviceState_Normal,
-	
-	DeviceState_DetectionFailed = 20,
-	
-	DeviceState_Offline = 100,
+	DeviceState_Offline = 10,
 } Device_State_t;
+
+typedef enum _ValueError {
+	ValueState_NoError = 0,
+	ValueState_NegativeRateError = 1<<0,
+	ValueState_RateTooHigh = 1<<1,
+} Value_State_t;
 
 typedef struct _DeviceID {
 	uint64_t UUID;
-	uint16_t Type;
-	char Name[6];
+	char Name[7];
+	uint8_t Type;
 	Version_t FirmwareVersion;
 } PACKED Device_ID_t;
 
 typedef struct _DeviceData {
 	float PreValue;
 	float Value;
+	char ValueStr[16];
 	uint32_t WorkTime;
-	uint8_t State;
+	uint8_t ValueState;
+	uint8_t DeviceState;
 } PACKED Device_Data_t;
 
 typedef struct _DeviceMeterData {

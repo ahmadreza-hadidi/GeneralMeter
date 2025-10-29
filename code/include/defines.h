@@ -171,7 +171,7 @@
     //#define WLAN_USE_MESH_ROAMING_ACTIVATE_CLIENT_TRIGGERED_QUERIES  // Client can send query to AP requesting to roam (if RSSI lower than RSSI threshold)
 
     /* WIFI roaming only client triggered by scanning the channels after each round (only if RSSI < RSSIThreshold) and trigger a disconnect to switch AP */
-    #define WLAN_USE_ROAMING_BY_SCANNING
+    // #define WLAN_USE_ROAMING_BY_SCANNING
 
 
     //ClassFlowCNNGeneral
@@ -329,7 +329,7 @@
 
 //softAP
 #ifdef ENABLE_SOFTAP
-    #define EXAMPLE_ESP_WIFI_SSID      "AI-on-the-Edge"
+    #define EXAMPLE_ESP_WIFI_SSID      "GMeter"
     #define EXAMPLE_ESP_WIFI_PASS      ""
     #define EXAMPLE_ESP_WIFI_CHANNEL   11
     #define EXAMPLE_MAX_STA_CONN       1

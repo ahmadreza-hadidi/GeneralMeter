@@ -95,7 +95,7 @@ string ClassFlowPostProcessing::GetPreValue(std::string _number) {
         return std::string("");
     }
 
-    result = RundeOutput(NUMBERS[index]->PreValue, NUMBERS[index]->Nachkomma);
+    result = RundeOutput(NUMBERS[index]->PreValue, NUMBERS[index]->DecimalPlaces);
 
     return result;
 }
@@ -184,7 +184,7 @@ bool ClassFlowPostProcessing::LoadPreValue(void) {
             for (int j = 0; j < NUMBERS.size(); ++j) {
                 if (NUMBERS[j]->name == name) {
                     NUMBERS[j]->PreValue = stod(zwvalue.c_str());
-                    NUMBERS[j]->ReturnPreValue = RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma + 1);      // To be on the safe side, 1 digit more, as Exgtended Resolution may be on (will only be set during the first run).
+                    NUMBERS[j]->ReturnPreValue = RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->DecimalPlaces + 1);      // To be on the safe side, 1 digit more, as Exgtended Resolution may be on (will only be set during the first run).
 
                     time_t tStart;
                     int yy, month, dd, hh, mm, ss;
@@ -269,7 +269,7 @@ bool ClassFlowPostProcessing::LoadPreValue(void) {
         NUMBERS[0]->ReturnValue = to_string(NUMBERS[0]->Value);
 
         if (NUMBERS[0]->digit_roi || NUMBERS[0]->analog_roi) {
-            NUMBERS[0]->ReturnValue = RundeOutput(NUMBERS[0]->Value, NUMBERS[0]->Nachkomma);
+            NUMBERS[0]->ReturnValue = RundeOutput(NUMBERS[0]->Value, NUMBERS[0]->DecimalPlaces);
         }
 
         UpdatePreValueINI = true;       // Conversion to the new format
@@ -296,9 +296,9 @@ void ClassFlowPostProcessing::SavePreValue() {
         strftime(buffer, 80, PREVALUE_TIME_FORMAT_OUTPUT, timeinfo);
         NUMBERS[j]->timeStamp = std::string(buffer);
         NUMBERS[j]->timeStampTimeUTC = NUMBERS[j]->timeStampLastPreValue;
-        // ESP_LOGD(TAG, "SaverPreValue %d, Value: %f, Nachkomma %d", j, NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma);
+        // ESP_LOGD(TAG, "SaverPreValue %d, Value: %f, DecimalPlaces %d", j, NUMBERS[j]->PreValue, NUMBERS[j]->DecimalPlaces);
 
-        _zw = NUMBERS[j]->name + "\t" + NUMBERS[j]->timeStamp + "\t" + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + "\n";
+        _zw = NUMBERS[j]->name + "\t" + NUMBERS[j]->timeStamp + "\t" + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->DecimalPlaces) + "\n";
         ESP_LOGD(TAG, "Write PreValue line: %s", _zw.c_str());
 			
         if (pFile) {
@@ -377,7 +377,7 @@ void ClassFlowPostProcessing::handleDecimalSeparator(string _decsep, string _val
             NUMBERS[j]->DecimalShiftInitial = _zwdc;
         }
 
-        NUMBERS[j]->Nachkomma = NUMBERS[j]->AnzahlAnalog - NUMBERS[j]->DecimalShift;
+        NUMBERS[j]->DecimalPlaces = NUMBERS[j]->AnzahlAnalog - NUMBERS[j]->DecimalShift;
     }
 }
 
@@ -701,9 +701,10 @@ void ClassFlowPostProcessing::InitNUMBERS() {
         _number->ReturnRawValue = ""; // raw value (with N & leading 0)    
         _number->PreValue = 0; // last value read out well
         _number->ReturnPreValue = "";
+        _number->ErrorCode = 0;
         _number->ErrorMessageText = ""; // Error message for consistency check
 
-        _number->Nachkomma = _number->AnzahlAnalog;
+        _number->DecimalPlaces = _number->AnzahlAnalog;
 
         NUMBERS.push_back(_number);
     }
@@ -786,7 +787,8 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
         NUMBERS[j]->ReturnRawValue = "";
         NUMBERS[j]->ReturnRateValue = "";
         NUMBERS[j]->ReturnValue = "";
-        NUMBERS[j]->ReturnChangeAbsolute = RundeOutput(0.0, NUMBERS[j]->Nachkomma); // always reset change absolute
+        NUMBERS[j]->ReturnChangeAbsolute = RundeOutput(0.0, NUMBERS[j]->DecimalPlaces); // always reset change absolute
+        NUMBERS[j]->ErrorCode = 0;
         NUMBERS[j]->ErrorMessageText = "";
         NUMBERS[j]->Value = -1;
 
@@ -898,9 +900,9 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
         #endif
 
         if (PreValueUse && NUMBERS[j]->PreValueOkay) {
-            if ((NUMBERS[j]->Nachkomma > 0) && (NUMBERS[j]->ChangeRateThreshold > 0)) {
-                double _difference1 = (NUMBERS[j]->PreValue - (NUMBERS[j]->ChangeRateThreshold / pow(10, NUMBERS[j]->Nachkomma)));
-                double _difference2 = (NUMBERS[j]->PreValue + (NUMBERS[j]->ChangeRateThreshold / pow(10, NUMBERS[j]->Nachkomma)));
+            if ((NUMBERS[j]->DecimalPlaces > 0) && (NUMBERS[j]->ChangeRateThreshold > 0)) {
+                double _difference1 = (NUMBERS[j]->PreValue - (NUMBERS[j]->ChangeRateThreshold / pow(10, NUMBERS[j]->DecimalPlaces)));
+                double _difference2 = (NUMBERS[j]->PreValue + (NUMBERS[j]->ChangeRateThreshold / pow(10, NUMBERS[j]->DecimalPlaces)));
 
                 if ((NUMBERS[j]->Value >= _difference1) && (NUMBERS[j]->Value <= _difference2)) {
                     NUMBERS[j]->Value = NUMBERS[j]->PreValue;
@@ -916,10 +918,11 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                     if (NUMBERS[j]->isExtendedResolution) {
                         LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "Neg: value=" + std::to_string(NUMBERS[j]->Value) 
                                                     + ", preValue=" + std::to_string(NUMBERS[j]->PreValue) 
-                                                    + ", preToll=" + std::to_string(NUMBERS[j]->PreValue-(2/pow(10, NUMBERS[j]->Nachkomma))));
+                                                    + ", preToll=" + std::to_string(NUMBERS[j]->PreValue-(2/pow(10, NUMBERS[j]->DecimalPlaces))));
                     } 
 
-                    NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Neg. Rate - Read: " + zwvalue + " - Raw: " + NUMBERS[j]->ReturnRawValue + " - Pre: " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " "; 
+                    NUMBERS[j]->ErrorCode |= NErr_NegativeRate;
+                    NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Neg. Rate - Read: " + zwvalue + " - Raw: " + NUMBERS[j]->ReturnRawValue + " - Pre: " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->DecimalPlaces) + " "; 
                     NUMBERS[j]->Value = NUMBERS[j]->PreValue;
                     NUMBERS[j]->ReturnValue = "";
                     NUMBERS[j]->timeStampLastValue = imagetime;
@@ -955,7 +958,8 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
                 }
 
                 if (abs(_ratedifference) > abs(NUMBERS[j]->MaxRateValue)) {
-                    NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Rate too high - Read: " + RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma) + " - Pre: " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma) + " - Rate: " + RundeOutput(_ratedifference, NUMBERS[j]->Nachkomma);
+                    NUMBERS[j]->ErrorCode |= NErr_RateTooHigh;
+                    NUMBERS[j]->ErrorMessageText = NUMBERS[j]->ErrorMessageText + "Rate too high - Read: " + RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->DecimalPlaces) + " - Pre: " + RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->DecimalPlaces) + " - Rate: " + RundeOutput(_ratedifference, NUMBERS[j]->DecimalPlaces);
                     NUMBERS[j]->Value = NUMBERS[j]->PreValue;
                     NUMBERS[j]->ReturnValue = "";
                     NUMBERS[j]->ReturnRateValue = "";
@@ -973,17 +977,18 @@ bool ClassFlowPostProcessing::doFlow(string zwtime) {
         #endif
         }
         
-        NUMBERS[j]->ReturnChangeAbsolute = RundeOutput(NUMBERS[j]->Value - NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma);
+        NUMBERS[j]->ReturnChangeAbsolute = RundeOutput(NUMBERS[j]->Value - NUMBERS[j]->PreValue, NUMBERS[j]->DecimalPlaces);
         NUMBERS[j]->PreValue = NUMBERS[j]->Value;
         NUMBERS[j]->PreValueOkay = true;
 
         NUMBERS[j]->timeStampLastValue = imagetime;    
         NUMBERS[j]->timeStampLastPreValue = imagetime;
 
-        NUMBERS[j]->ReturnValue = RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->Nachkomma);
-        NUMBERS[j]->ReturnPreValue = RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->Nachkomma);
+        NUMBERS[j]->ReturnValue = RundeOutput(NUMBERS[j]->Value, NUMBERS[j]->DecimalPlaces);
+        NUMBERS[j]->ReturnPreValue = RundeOutput(NUMBERS[j]->PreValue, NUMBERS[j]->DecimalPlaces);
 
         NUMBERS[j]->ErrorMessageText = "no error";
+        NUMBERS[j]->ErrorCode = 0;
         UpdatePreValueINI = true;
 
         string _zw = NUMBERS[j]->name + ": Raw: " + NUMBERS[j]->ReturnRawValue + ", Value: " + NUMBERS[j]->ReturnValue + ", Status: " + NUMBERS[j]->ErrorMessageText;
@@ -1034,7 +1039,7 @@ void ClassFlowPostProcessing::UpdateNachkommaDecimalShift() {
                 NUMBERS[j]->DecimalShift = NUMBERS[j]->DecimalShift-1;
             }
 
-            NUMBERS[j]->Nachkomma = -NUMBERS[j]->DecimalShift;
+            NUMBERS[j]->DecimalPlaces = -NUMBERS[j]->DecimalShift;
         }
 
         if (!NUMBERS[j]->digit_roi && NUMBERS[j]->analog_roi) {
@@ -1045,7 +1050,7 @@ void ClassFlowPostProcessing::UpdateNachkommaDecimalShift() {
                 NUMBERS[j]->DecimalShift = NUMBERS[j]->DecimalShift-1;
             }
 
-            NUMBERS[j]->Nachkomma = -NUMBERS[j]->DecimalShift;
+            NUMBERS[j]->DecimalPlaces = -NUMBERS[j]->DecimalShift;
         }
 
         // digit + analog
@@ -1053,15 +1058,15 @@ void ClassFlowPostProcessing::UpdateNachkommaDecimalShift() {
             // ESP_LOGD(TAG, "Nur digit + analog");
 
             NUMBERS[j]->DecimalShift = NUMBERS[j]->DecimalShiftInitial;
-            NUMBERS[j]->Nachkomma = NUMBERS[j]->analog_roi->ROI.size() - NUMBERS[j]->DecimalShift;
+            NUMBERS[j]->DecimalPlaces = NUMBERS[j]->analog_roi->ROI.size() - NUMBERS[j]->DecimalShift;
 
             // Extended resolution is on and should also be used for this digit.
             if (NUMBERS[j]->isExtendedResolution && flowAnalog->isExtendedResolution()) {
-                NUMBERS[j]->Nachkomma = NUMBERS[j]->Nachkomma+1;
+                NUMBERS[j]->DecimalPlaces = NUMBERS[j]->DecimalPlaces+1;
             }
         }
 
-        ESP_LOGD(TAG, "UpdateNachkommaDecShift NUMBER%i: Nachkomma %i, DecShift %i", j, NUMBERS[j]->Nachkomma,NUMBERS[j]->DecimalShift);
+        ESP_LOGD(TAG, "UpdateNachkommaDecShift NUMBER%i: DecimalPlaces %i, DecShift %i", j, NUMBERS[j]->DecimalPlaces,NUMBERS[j]->DecimalShift);
     }
 }
 

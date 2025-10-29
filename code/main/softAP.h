@@ -17,6 +17,7 @@
 #include <esp_http_server.h>
 
 void CheckStartAPMode();
+void wifi_init_softAP(void);
 
 #endif  //SOFTAP_H
 

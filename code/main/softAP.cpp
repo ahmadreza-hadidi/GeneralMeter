@@ -76,8 +76,12 @@ void wifi_init_softAP(void)
                                                         NULL));
 
     wifi_config_t wifi_config = { };
+    uint8_t macBytes[8];
+    esp_efuse_mac_get_default(macBytes);
+    char ssidWifi[32];
+    sprintf(ssidWifi, EXAMPLE_ESP_WIFI_SSID "_%02X%02X", macBytes[4], macBytes[5]);
 
-    strcpy((char*)wifi_config.ap.ssid, (const char*) EXAMPLE_ESP_WIFI_SSID);
+    strcpy((char*)wifi_config.ap.ssid, (const char*) ssidWifi);
     strcpy((char*)wifi_config.ap.password, (const char*) EXAMPLE_ESP_WIFI_PASS);
     wifi_config.ap.channel = EXAMPLE_ESP_WIFI_CHANNEL;
     wifi_config.ap.max_connection = EXAMPLE_MAX_STA_CONN;
@@ -92,7 +96,7 @@ void wifi_init_softAP(void)
     ESP_ERROR_CHECK(esp_wifi_start());
 
     ESP_LOGI(TAG, "started with SSID \"%s\", password: \"%s\", channel: %d. Connect to AP and open http://192.168.4.1",
-             EXAMPLE_ESP_WIFI_SSID, EXAMPLE_ESP_WIFI_PASS, EXAMPLE_ESP_WIFI_CHANNEL);
+             ssidWifi, EXAMPLE_ESP_WIFI_PASS, EXAMPLE_ESP_WIFI_CHANNEL);
 }
 
 

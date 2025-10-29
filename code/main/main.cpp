@@ -264,7 +264,7 @@ void DateTime_Check(void)
 
 static int custom_log_output(const char *format, va_list args)
 {
-    char buffer[512];
+    char buffer[256];
     int ret = vsnprintf(buffer, sizeof(buffer), format, args);
     
     // Remove trailing newline if present
@@ -432,6 +432,7 @@ extern "C" void app_main(void)
         ESP_ERROR_CHECK( heap_trace_start(HEAP_TRACE_LEAKS) );
     #endif
 
+    // Initialize Transceiver
     rs485Transceiver.Init();
     
     // register custom log output function
@@ -589,13 +590,15 @@ extern "C" void app_main(void)
         }
     }
 
+#if 0
     // Migrate parameter in config.ini to new naming (firmware 15.0 and newer)
     // ********************************************
-    // migrateConfiguration();
+    migrateConfiguration();
 
     // Init time (as early as possible, but SD card needs to be initialized)
     // ********************************************
-    // setupTime();    // NTP time service: Status of time synchronization will be checked after every round (server_tflite.cpp)
+    setupTime();    // NTP time service: Status of time synchronization will be checked after every round (server_tflite.cpp)
+#endif
 
     // Set CPU Frequency
     // ********************************************
@@ -605,7 +608,7 @@ extern "C" void app_main(void)
     // Note: Start AP if no wlan.ini and/or config.ini available, e.g. SD card empty; function does not exit anymore until reboot
     // ********************************************
     #ifdef ENABLE_SOFTAP
-        CheckStartAPMode(); 
+        // CheckStartAPMode(); 
     #endif
 
     // SD card: Check presence of some mandatory folders / files
@@ -625,11 +628,12 @@ extern "C" void app_main(void)
     }
     LogFile.WriteToFile(ESP_LOG_INFO, TAG, versionFormated);
 
-    if (getHTMLcommit().substr(0, 7) == "?")
+    std::string htmlCommit = getHTMLcommit();
+    if (htmlCommit.substr(0, 7) == "?")
         LogFile.WriteToFile(ESP_LOG_WARN, TAG, std::string("Failed to read file html/version.txt to parse Web UI version"));
- 
-    if (getHTMLcommit().substr(0, 7) != std::string(GIT_REV).substr(0, 7)) { // Compare the first 7 characters of both hashes
-        LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Web UI version (" + getHTMLcommit() + ") does not match firmware version (" + std::string(GIT_REV) + ")");
+
+    if (htmlCommit.substr(0, 7) != std::string(GIT_REV).substr(0, 7)) { // Compare the first 7 characters of both hashes
+        LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Web UI version (" + htmlCommit + ") does not match firmware version (" + std::string(GIT_REV) + ")");
         LogFile.WriteToFile(ESP_LOG_WARN, TAG, "Recommendation: Repeat installation using AI-on-the-edge-device__update__*.zip");    
     }
 
@@ -658,7 +662,7 @@ extern "C" void app_main(void)
 
     // Read WLAN parameter and start WIFI
     // ********************************************
-#if 1
+#if 0
     int iWLANStatus = LoadWlanFromFile(WLAN_CONFIG_FILE);
     if (iWLANStatus == 0) {
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "WLAN config loaded, init WIFI...");
@@ -678,7 +682,6 @@ extern "C" void app_main(void)
         StatusLED(WLAN_INIT, 2, true);
         return; // No way to continue with empty SSID or password!
     }
-#endif
 
     xDelay = 2000 / portTICK_PERIOD_MS;
     ESP_LOGD(TAG, "main: sleep for: %ldms", (long) xDelay * CONFIG_FREERTOS_HZ/portTICK_PERIOD_MS);
@@ -690,6 +693,7 @@ extern "C" void app_main(void)
     {
         LogFile.WriteToFile(ESP_LOG_DEBUG, TAG, "Manual Time Sync failed during startup" );
     }
+#endif
 
     // Set log level for wifi component to WARN level (default: INFO; only relevant for serial console)
     // ********************************************
@@ -727,9 +731,12 @@ extern "C" void app_main(void)
     LogFile.WriteToFile(ESP_LOG_INFO, TAG, "SD card info: Name: " + getSDCardName() + ", Capacity: " + 
                         getSDCardCapacity() + "MB, Free: " + getSDCardFreePartitionSpace() + "MB");
 
+    // Initialize & start softAP
+    wifi_init_softAP();
+
     xDelay = 2000 / portTICK_PERIOD_MS;
     ESP_LOGD(TAG, "main: sleep for: %ldms", (long) xDelay * CONFIG_FREERTOS_HZ/portTICK_PERIOD_MS);
-    vTaskDelay( xDelay ); 
+    vTaskDelay( xDelay );
 
     // Start webserver + register handler
     // ********************************************
