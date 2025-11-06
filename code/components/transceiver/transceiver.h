@@ -38,7 +38,11 @@ typedef struct _DeviceVersion {
 typedef enum _Device_State {
 	DeviceState_Unknown = 0,
 	DeviceState_Normal,
+
 	DeviceState_Offline = 10,
+
+	DeviceState_Initializing = 150,
+	DeviceState_SDCardInitialized = 151,
 } Device_State_t;
 
 typedef enum _ValueError {
@@ -67,6 +71,11 @@ typedef struct _DeviceMeterData {
 	Device_ID_t ID;
 	Device_Data_t Data;
 } PACKED Device_MeterData_t;
+
+typedef struct _DeviceInitData {
+	Device_ID_t ID;
+	uint8_t Status;
+} PACKED Device_StatusData_t;
 
 // Modem Data ---------------------------------
 typedef struct ModemInfo {
@@ -139,6 +148,9 @@ typedef enum _Packet_Command {
 	Command_Modem_MeterData_Request = 30,
 	Command_Modem_MeterData_Response = 31,
 
+	Command_Modem_MeterStatus_Request = 32,
+	Command_Modem_MeterStatus_Response = 33,
+
 	Command_Meters_RestartAll_Request = 50,
 
 	Command_Log_Message_Request = 100,
@@ -165,6 +177,9 @@ public:
 	void SendResponseCode(Transceiver_Command_t respCommand, ResponseCode_t code);
     void SendLogMessage(uint8_t level, const char* tag, const char* message);
 
+	void SendDeviceState(Device_ID_t *devID, uint8_t deviseState);
+	void SendDeviceData(Device_ID_t *devID, Device_Data_t *devData);
+
 	bool WaitForResponse(uint32_t timeout);
 	bool WaitForResponseOK(Transceiver_Command_t respCommand, uint32_t timeout);
 	bool WaitForCommandResponse(Transceiver_Command_t respCommand, uint32_t timeout);
@@ -179,5 +194,6 @@ private:
 };
 
 extern Transceiver rs485Transceiver;
+extern Device_ID_t Device_ID;
 
 #endif // __TRANSCEIVER_H__

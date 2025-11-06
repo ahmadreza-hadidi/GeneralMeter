@@ -244,3 +244,23 @@ void Transceiver::SendLogMessage(uint8_t level, const char* tag, const char* mes
 
     Send(Command_Log_Message_Request, &logMessage, messageLen + 8);
 }
+
+void Transceiver::SendDeviceState(Device_ID_t *devID, uint8_t deviseState) {
+    Device_StatusData_t meterStatus;
+    memset(&meterStatus, 0, sizeof(Device_StatusData_t));
+
+    meterStatus.ID = *devID;
+    meterStatus.Status = deviseState;
+
+    rs485Transceiver.Send(Command_Modem_MeterStatus_Request, &meterStatus, sizeof(Device_StatusData_t));
+}
+
+void Transceiver::SendDeviceData(Device_ID_t *devID, Device_Data_t *devData) {
+    Device_MeterData_t meterData;
+    memset(&meterData, 0, sizeof(Device_MeterData_t));
+
+    meterData.ID = *devID;
+    meterData.Data = *devData;
+
+    rs485Transceiver.Send(Command_Modem_MeterData_Request, &meterData, sizeof(Device_MeterData_t));
+}

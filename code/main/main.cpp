@@ -101,6 +101,13 @@ static const char *TAG = "MAIN";
 #define MOUNT_POINT "/sdcard"
 
 #pragma region AHMAD
+Device_ID_t Device_ID = {
+    .UUID = DEVICE_UUID,
+    .Name = DEVICE_NAME,
+    .Type = DEVICE_TYPE,
+    .FirmwareVersion = {DEVICE_VERSION_MAJ, DEVICE_VERSION_MIN, DEVICE_VERSION_REV, 0}
+};
+
 #pragma region DateTime
 // Variables for date and time management
 uint64_t DateTime_Unixtimestamp;       // Current Unix timestamp
@@ -434,7 +441,8 @@ extern "C" void app_main(void)
 
     // Initialize Transceiver
     rs485Transceiver.Init();
-    
+    rs485Transceiver.SendDeviceState(&Device_ID, DeviceState_Initializing);
+
     // register custom log output function
     esp_log_set_vprintf(custom_log_output);
 
@@ -454,6 +462,9 @@ extern "C" void app_main(void)
     // SD card: Create log directories (if not already existing)
     // ********************************************
     LogFile.CreateLogDirectories(); // mandatory for logging + image saving
+
+    rs485Transceiver.SendDeviceState(&Device_ID, DeviceState_SDCardInitialized);
+
 
     // ********************************************
     // Highlight start of logfile logging

@@ -3,6 +3,16 @@
 #define defines_h
 
 /////////////////////////////////////////////
+////         Device Configuration        ////
+/////////////////////////////////////////////
+#define DEVICE_UUID  (0xb4c6887b4debac74)
+#define DEVICE_TYPE 1
+#define DEVICE_VERSION_MAJ 1
+#define DEVICE_VERSION_MIN 0
+#define DEVICE_VERSION_REV 0
+#define DEVICE_NAME "RANJ1"
+
+/////////////////////////////////////////////
 ////          Global definitions         ////
 /////////////////////////////////////////////
 

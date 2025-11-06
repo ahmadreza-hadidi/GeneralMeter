@@ -34,23 +34,17 @@ bool WebhookPublish(std::vector<NumberPost*>* numbers)
 #if 1
     for (int i = 0; i < (*numbers).size(); ++i)
     {
-        Device_MeterData_t meterData;
-        memset(&meterData, 0, sizeof(Device_MeterData_t));
+        Device_Data_t meterData = {0};
+        memset(&meterData, 0, sizeof(Device_Data_t));
+        
+        meterData.WorkTime = millis();
+        meterData.DeviceState = DeviceState_Normal;
+        meterData.ValueState = (*numbers)[i]->ErrorCode;
+        meterData.Value = (*numbers)[i]->Value;
+        meterData.PreValue = (*numbers)[i]->PreValue;
+        strncpy(meterData.ValueStr, (*numbers)[i]->ReturnRawValue.c_str(), sizeof(meterData.ValueStr) - 1);
 
-        meterData.ID.UUID = 1200;
-        meterData.ID.Type = 1;
-        meterData.ID.FirmwareVersion.Major = 1;
-        meterData.ID.FirmwareVersion.Minor = 0;
-        meterData.ID.FirmwareVersion.Revision = 0;
-        strcpy(meterData.ID.Name, "M1");
-
-        meterData.Data.WorkTime = millis();
-        meterData.Data.DeviceState = DeviceState_Normal;
-        meterData.Data.ValueError = (*numbers)[i]->ErrorCode;
-        meterData.Data.Value = (*numbers)[i]->Value;
-        meterData.Data.PreValue = (*numbers)[i]->PreValue;
-
-        rs485Transceiver.Send(Command_Modem_MeterData_Request, &meterData, sizeof(Device_MeterData_t));
+        rs485Transceiver.SendDeviceData(&Device_ID, &meterData);
 
         // if ((*numbers)[i]->ErrorMessage) {
         //     numbersWithError = true;
